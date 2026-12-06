@@ -152,6 +152,7 @@ function fHTML(f){
   +(f.noOtra?'':'<textarea class="otro" id="'+id+'-o" hidden rows="2" placeholder="'+(ph||'Escribe cuál (Enter = nueva línea)')+'"></textarea>');
  else if(f.t==='a')c='<textarea id="'+id+'" data-k="'+f.key+'" rows="2" placeholder="'+ph+'"></textarea>';
  else c='<input id="'+id+'" data-k="'+f.key+'" placeholder="'+ph+'">';
+ if(FD[f.key])c+='<button type="button" class="aibtn" data-ia="'+f.key+'" title="Pedir a la IA una sugerencia para esta característica">🤖 Sugerir</button>';
  const h='<label id="l-'+f.key+'"'+(f.t==='m'?'':' for="'+id+'"')+'>'+esc(f.label)+'</label>'+c;
  return f.dep?'<div id="w-'+f.key+'" hidden>'+h+'</div>':h;
 }
