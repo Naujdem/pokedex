@@ -471,25 +471,42 @@ $('fthumbs').onclick=e=>{
  else if(b.dataset.st!==undefined){const [x]=formFotos.splice(+b.dataset.st,1);formFotos.unshift(x)}
  drawThumbs();
 };
+/* Copia la foto a la memoria apenas se elige. Con Google Fotos (sobre todo si la foto está solo en la nube)
+   el archivo puede no estar listo al primer intento, así que se reintenta. */
+async function leerFoto(f){
+ for(let i=0;i<3;i++){
+  try{const b=await f.arrayBuffer();if(b.byteLength)return new File([b],f.name,{type:f.type})}catch(_){}
+  await new Promise(r=>setTimeout(r,800*(i+1)));
+ }
+ return null;
+}
+const fotoMsg=(t,err)=>{const m=$('fotomsg');m.textContent=t;m.style.color=err?'var(--dng)':''};   // aviso junto al botón, no al final del formulario
 $('f-foto').onchange=async e=>{
- const files=[...e.target.files];e.target.value='';
- exifFill(files);
+ const files=[...e.target.files];
+ if(!files.length){fotoMsg('El selector no entregó ninguna foto. Intenta de nuevo.',true);return}
  $('err').textContent='';
- let fail=0,full=false;
+ let sinLeer=0,fail=0,full=false,n=0;
+ const listas=[];
  fotoBusy++;
  try{
   for(const f of files){
    if(formFotos.length>=MAXF){full=true;break}
+   fotoMsg('⏳ Preparando foto '+(++n)+' de '+files.length+'…');
+   const c=await leerFoto(f);
+   if(!c){sinLeer++;continue}
+   listas.push(c);
    let s='';
-   try{s=GDRIVE_ON?await addLocal(f):await resize(f)}catch(_){s=''}
+   try{s=GDRIVE_ON?await addLocal(c):await resize(c)}catch(_){s=''}
    if(s){formFotos.push(s);drawThumbs()}else fail++;   // cada foto aparece apenas está lista
   }
- }finally{fotoBusy--}
+ }finally{fotoBusy--;e.target.value=''}   // el selector se vacía al final: antes podía soltar el archivo sin haberlo leído
+ exifFill(listas);
  drawThumbs();
  const m=[];
  if(full)m.push('Máximo '+MAXF+' fotos por especie.');
+ if(sinLeer)m.push(sinLeer+(sinLeer===1?' foto no se pudo leer':' fotos no se pudieron leer')+'. Si está solo en la nube de Google Fotos, descárgala al teléfono o revisa el internet.');
  if(fail)m.push(fail+(fail===1?' foto no se pudo procesar':' fotos no se pudieron procesar')+' (formato no compatible o poca memoria del teléfono). Prueba con menos fotos a la vez.');
- if(m.length)$('err').textContent=m.join(' ');
+ fotoMsg(m.join(' '),m.length>0);
 };
 $('save').onclick=async()=>{
  if(fotoBusy){$('err').textContent='Espera un momento: todavía se están preparando las fotos.';return}   // si no, se guardaba solo lo que ya estuviera listo
@@ -532,7 +549,7 @@ $('save').onclick=async()=>{
 };
 
 dlg.addEventListener('change',e=>{if(/^(f-(dominio|reino|filo|clase|orden|familia|genero)|r-(subphylum|suborden))$/.test(e.target.id||''))txSync()});
-dlg.addEventListener('close',()=>{$('exifmsg').textContent='';$('tx-msg').textContent=''});
+dlg.addEventListener('close',()=>{fotoMsg('');$('exifmsg').textContent='';$('tx-msg').textContent=''});
 
 $('fthumbs').addEventListener('click',e=>{
  const b=e.target.closest('button[data-po]');if(!b)return;
