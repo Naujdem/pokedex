@@ -1,11 +1,12 @@
 // Sugerencias de características de una especie con IA (Biotaxo dex).
 // Se llama desde el formulario de agregar/editar especie (ia.js):
 //   SB.functions.invoke('ia-caracteristicas', { body: { nombre, comun, reino, campos, wiki } })
-// Prueba primero OpenRouter y, si falla, Gemini. Devuelve { ok, datos: { clave: { v, n } } }.
+// Prueba primero Gemini (rápido) y, si falla, OpenRouter (cambia el orden con el secreto IA_PRIMERO=openrouter). Devuelve { ok, datos: { clave: { v, n } } }.
 //
 // Despliegue:  pegar este archivo en Supabase → Edge Functions → nueva función «ia-caracteristicas»
 // Secretos:    OPENROUTER_API_KEY, OPENROUTER_MODEL (opcional, por defecto openrouter/free),
-//              GEMINI_API_KEY, GEMINI_MODEL (opcional, por defecto gemini-3.5-flash-lite)
+//              GEMINI_API_KEY, GEMINI_MODEL (opcional, por defecto gemini-3.5-flash-lite),
+//              IA_PRIMERO (opcional: «gemini» por defecto, o «openrouter»)
 //              (los mismos valores que ya usas en SimulaPro)
 // Seguridad:   verify_jwt activo: solo usuarios con sesión iniciada. Las claves nunca llegan al navegador.
 
@@ -43,7 +44,7 @@ Deno.serve(async (req) => {
     nombre = String(b.nombre ?? '').trim().slice(0, 120);
     comun = String(b.comun ?? '').trim().slice(0, 120);
     reino = String(b.reino ?? '').trim().slice(0, 40);
-    wiki = String(b.wiki ?? '').slice(0, 9000);
+    wiki = String(b.wiki ?? '').slice(0, 5000);
     campos = (Array.isArray(b.campos) ? b.campos : []).slice(0, 80).map((c: Record<string, unknown>) => ({
       k: String(c.k ?? '').slice(0, 40),
       l: String(c.l ?? '').slice(0, 120),
@@ -65,14 +66,16 @@ ${lista}
 ${wiki ? `\nTexto de Wikipedia:\n"""\n${wiki}\n"""` : '\n(No hay texto de Wikipedia.)'}`;
 
   const fallos: string[] = [];
-  for (const p of ['openrouter', 'gemini'] as const) {
+  const orden = (Deno.env.get('IA_PRIMERO') === 'openrouter' ? ['openrouter', 'gemini'] : ['gemini', 'openrouter']) as ('openrouter' | 'gemini')[];
+  for (const p of orden) {
     try {
       const txt = p === 'gemini' ? await viaGemini(user) : await viaOpenRouter(user);
       const datos = limpiar(txt, campos);
       if (!datos) { fallos.push(`${p}: la respuesta no fue un JSON válido.`); continue; }
       return reply({ ok: true, datos, proveedor: p });
     } catch (e) {
-      fallos.push((e as Error).message);
+      const m = (e as Error).name === 'TimeoutError' ? `${p}: tardó más de 25 s.` : (e as Error).message;
+      fallos.push(m);
     }
   }
   return reply({ ok: false, mensaje: fallos.join('\n') });
@@ -107,6 +110,7 @@ async function viaOpenRouter(user: string): Promise<string> {
   if (!key) throw new Error('Falta el secreto OPENROUTER_API_KEY en Supabase.');
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
+    signal: AbortSignal.timeout(25000),
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'x-title': 'Biotaxo dex' },
     body: JSON.stringify({
       model: Deno.env.get('OPENROUTER_MODEL') || 'openrouter/free',
@@ -126,6 +130,7 @@ async function viaGemini(user: string): Promise<string> {
   const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
+    signal: AbortSignal.timeout(25000),
     headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
