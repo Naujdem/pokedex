@@ -6,6 +6,7 @@
      lvState, scoped, chainFor, stepSeq, curLv, BASE, OPTL, LBL, CIDX → niveles taxonómicos
      hay, XF, XFP, XFL, matches, filt, fchipsUI, clearF, favToggle    → búsqueda y filtros rápidos
      nom, SORTF, SORT, byC          → orden de la lista
+     FEED, flat, feedCard, setFeed  → vista Feed (v7.8): una columna, tarjetas grandes, «Cargar más»
    Se carga ANTES del <script> principal de index.html (después de ficha.js).
    Al cargar solo declara funciones y datos (SORT lee la preferencia con ls() de drive.js).
    Los clics de la miga de pan, los pasos, las tarjetas, el buscador, los filtros y el
@@ -51,6 +52,19 @@ function stepSeq(st){
 }
 const spCard=s=>'<div class="cardw"><button class="card'+(s.id===sel?' sel':'')+(selSet.has(s.id)?' picked':'')+'" data-id="'+s.id+'"><div class="ph">'+photo(s.foto,s.reino)+advBadge(s)+chkHTML(s)+'<span class="rtag">'+esc(s.reino)+'</span></div><div class="cap"><b>'+(s.pend?'⏳ ':'')+(dest(s)?'📌 ':'')+(fav(s)?'★ ':'')+esc(s.comun||sci(s))+'</b><i>'+esc(sci(s))+'</i></div></button>'
  +'<span class="cact"><button type="button" data-act="edit" data-id="'+s.id+'" aria-label="Editar '+esc(s.comun||sci(s))+'">✎</button><button type="button" data-act="del" data-id="'+s.id+'" aria-label="Eliminar '+esc(s.comun||sci(s))+'">🗑</button></span></div>';
+/* Feed (v7.8): lista plana de TODA la colección en una sola columna, con tarjetas grandes y fecha/lugar.
+   Respeta el orden elegido (por defecto «Más recientes»), la búsqueda y los chips. Se muestra de a 20 con «Cargar más».
+   La preferencia queda en localStorage (bdx_feed). Al tocar un paso del carrete se sale del feed. */
+let FEED=ls('bdx_feed')==='1',FEEDN=20;
+const flat=()=>filt()||FEED;
+const fmtD=(v,full)=>{const t=String(v||'').trim();if(!t)return '';const d=new Date(!full&&/^\d{4}-\d{2}-\d{2}/.test(t)?t.slice(0,10)+'T12:00:00':t);return isNaN(d)?t:d.toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})};
+const feedMeta=s=>{const r=s.rasgos||{},obs=fmtD(r.c_fecha),add=fmtD(s.creado,1),lug=String(r.c_lugar||'').trim();
+ const p=[obs?'📅 '+obs:(add?'🗓 Añadida '+add:''),lug?'📍 '+esc(lug):'',esc(s.familia||'')].filter(Boolean);
+ return p.length?'<span class="fmeta">'+p.join(' · ')+'</span>':''};
+const feedCard=s=>spCard(s).replace('</i></div></button>',()=>'</i>'+feedMeta(s)+'</div></button>');
+function feedUI(){const b=$('feedb');if(!b)return;b.classList.toggle('on',FEED);b.setAttribute('aria-pressed',FEED?'true':'false')}
+function setFeed(on){FEED=!!on;lsSet('bdx_feed',FEED?'1':'');FEEDN=20;sel=null;feedUI();render()}
+function feedOff(){if(!FEED)return;FEED=false;lsSet('bdx_feed','');feedUI()}
 const hay=s=>norm([].concat(LV.map(k=>s[k]),[s.comun,s.car],Object.entries(s.rasgos||{}).filter(([k,v])=>k[0]!=='_'&&typeof v==='string').map(e=>e[1])).join(' '));
 /* Filtros rápidos. Regla: si hay algún filtro activo (búsqueda Q, ★ Favoritas o un chip) se muestra una lista plana
    de TODA la colección, sin tocar `path`; al quitar los filtros vuelve el carrete donde estabas.
@@ -84,7 +98,8 @@ function render(){
  const showSp=!!sp&&atSp;fchipsUI();
  $('crumb').innerHTML='';
  const items=scoped();let h='';
- if(filt()){h=data.filter(matches).map(spCard).join('')||'<p class="empty">Sin resultados.</p>'}
+ if(flat()){const L=data.filter(matches);
+  h=!L.length?'<p class="empty">Sin resultados.</p>':FEED?L.slice(0,FEEDN).map(feedCard).join('')+(L.length>FEEDN?'<button type="button" id="feedmore">Cargar más ('+(L.length-FEEDN)+' restantes)</button>':''):L.map(spCard).join('')}
  else if(!atSp){const nk=st.next;
   let keys=nk==='dominio'?DOM.filter(k=>items.some(s=>s.dominio===k)):nk==='reino'?(REINOS[path[0]]||[]).filter(k=>items.some(s=>s.reino===k)):[...new Set(items.map(s=>lvVal(s,nk)))].sort((a,b)=>(a===''?1:0)-(b===''?1:0));
   h=keys.map(k=>{
@@ -94,12 +109,12 @@ function render(){
  }else{
   h=items.filter(dest).concat(items.filter(s=>!dest(s))).map(spCard).join('');
  }
- $('grid').innerHTML=h;
- if(filt()&&!showSp){const n=data.filter(matches).length;$('crumb').textContent=n+(n===1?' resultado':' resultados')+(Q?' para «'+Q+'»':'')+(onlyFav?' · solo favoritas':'')+(XF?' · '+XFL[XF]:'')}
- else if(!filt()&&d>=1&&!showSp){const n=items.length;$('crumb').textContent=(path[d-1]||'Sin '+LBL[st.ks[d-1]].toLowerCase())+' · '+n+(n===1?' especie':' especies')}
+ $('grid').innerHTML=h;$('grid').classList.toggle('feed',FEED);feedUI();
+ if(flat()&&!showSp){const n=data.filter(matches).length;$('crumb').textContent=n+(n===1?(FEED&&!filt()?' especie':' resultado'):(FEED&&!filt()?' especies':' resultados'))+(Q?' para «'+Q+'»':'')+(onlyFav?' · solo favoritas':'')+(XF?' · '+XFL[XF]:'')+(FEED?' · feed':'')}
+ else if(!flat()&&d>=1&&!showSp){const n=items.length;$('crumb').textContent=(path[d-1]||'Sin '+LBL[st.ks[d-1]].toLowerCase())+' · '+n+(n===1?' especie':' especies')}
  const ver=!!sp&&atSp;
  document.body.classList.toggle('ficha-abierta',ver);
- $('lvinfo').innerHTML=(!ver&&!filt()&&d>=1)?lvInfoHTML():'';
+ $('lvinfo').innerHTML=(!ver&&!flat()&&d>=1)?lvInfoHTML():'';
  $('grid').hidden=ver;$('detail').hidden=!ver;
  $('detail').innerHTML=ver
   ?'<button id="back">← Volver a las especies</button>'
@@ -118,14 +133,17 @@ function render(){
 /* Nivel actual = el último elegido (con una especie abierta, «Especie») */
 function curLv(st){st=st||lvState();return st.next==='especie'&&data.some(x=>x.id===sel)?path.length:path.length-1}
 /* Tocar un nivel anterior te lleva a él; tocar el nivel actual sube uno */
-function favToggle(){onlyFav=!onlyFav;sel=null;render()}
+function favToggle(){onlyFav=!onlyFav;sel=null;FEEDN=20;render()}
 
 /* Conexión con la página: clics de la lista, buscador, filtros y orden (necesita que la página ya esté cargada) */
 function initLista(){
-$('crumb').onclick=e=>{const b=e.target.closest('.bc');if(!b)return;clearF();path=path.slice(0,+b.dataset.bc+1);sel=null;render()};
-$('steps').onclick=e=>{const b=e.target.closest('.step');if(!b||b.disabled||b.dataset.i===undefined)return;const j=+b.dataset.i;clearF();path=path.slice(0,j===curLv()?j:j+1);sel=null;render()};
+feedUI();
+$('feedb').onclick=()=>setFeed(!FEED);
+$('crumb').onclick=e=>{const b=e.target.closest('.bc');if(!b)return;feedOff();clearF();path=path.slice(0,+b.dataset.bc+1);sel=null;render()};
+$('steps').onclick=e=>{const b=e.target.closest('.step');if(!b||b.disabled||b.dataset.i===undefined)return;const j=+b.dataset.i;feedOff();clearF();path=path.slice(0,j===curLv()?j:j+1);sel=null;render()};
 $('grid').onclick=e=>{
  if(selMode&&selTap(e))return;
+ if(e.target.closest('#feedmore')){FEEDN+=20;render();return}
  const a=e.target.closest('[data-act]');
  if(a){
   const sp=data.find(x=>x.id===a.dataset.id);if(!sp)return;
@@ -135,13 +153,13 @@ $('grid').onclick=e=>{
  }
  const c=e.target.closest('.card');if(!c)return;if(c.dataset.id){sel=c.dataset.id;const s0=data.find(x=>x.id===sel);if(s0)path=chainFor(s0)}else{path.push(c.dataset.k);sel=null}render()};
 $('sortsel').value=SORT;
-$('sortsel').onchange=e=>{SORT=SORTF[e.target.value]?e.target.value:'rec';lsSet('bdx_sort',SORT);byC(data);render()};
-$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>{Q=$('q').value.trim();sel=null;render()},200)};   // busca al dejar de escribir 200 ms
+$('sortsel').onchange=e=>{SORT=SORTF[e.target.value]?e.target.value:'rec';lsSet('bdx_sort',SORT);byC(data);FEEDN=20;render()};
+$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>{Q=$('q').value.trim();sel=null;FEEDN=20;render()},200)};   // busca al dejar de escribir 200 ms
 $('fchips').onclick=e=>{
  const b=e.target.closest('button[data-f]');if(!b)return;const k=b.dataset.f;
  if(k==='fav')return favToggle();
  if(k==='all'){onlyFav=false;XF=''}else XF=XF===k?'':k;
- sel=null;render();
+ sel=null;FEEDN=20;render();
 };
 }
 document.addEventListener('DOMContentLoaded',initLista);
