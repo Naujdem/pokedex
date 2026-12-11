@@ -275,14 +275,24 @@ async function iaUse(i,btn){
  try{
   // La jerarquía suele venir en taxon.ancestors; si no, se pide a /taxa/{id} (endpoint público).
   let anc=c.t.ancestors,com=c.t.preferred_common_name||'';
-  if(!Array.isArray(anc)||!anc.length){
-   const r=await fetch(IA_URL+'taxa/'+c.t.id+'?locale=es');
-   if(!r.ok)throw new Error('HTTP '+r.status);
-   const d=((await r.json()).results||[])[0]||{};
-   anc=d.ancestors||[];com=com||d.preferred_common_name||'';
+  // OJO: la lista de score_image puede venir incompleta (p. ej. hasta Orden, sin Familia ni Género),
+  // así que se pide /taxa/{id} también cuando falta alguno de los rangos que la app rellena.
+  const rk=r=>Array.isArray(anc)&&anc.some(a=>a.rank===r);
+  const bajo=/^(species|subspecies|variety|form|hybrid|genus|subgenus|section|series|subfamily|tribe|subtribe)$/.test(c.t.rank);
+  const falta=!Array.isArray(anc)||!anc.length||!rk('kingdom')||!rk('phylum')||!rk('class')||!rk('order')||(bajo&&!rk('family'))||(/^(species|subspecies|variety|form|hybrid)$/.test(c.t.rank)&&!rk('genus'));
+  if(falta){
+   try{
+    const r=await fetch(IA_URL+'taxa/'+c.t.id+'?locale=es');
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=((await r.json()).results||[])[0]||{};
+    if(Array.isArray(d.ancestors)&&d.ancestors.length)anc=d.ancestors;
+    com=com||d.preferred_common_name||'';
+   }catch(e2){if(!Array.isArray(anc)||!anc.length)throw e2}   // si ya había algo, seguir con lo que hay
   }
   if(my!==iaSeq)return;
-  const m={};anc.forEach(a=>{m[a.rank]=a.name});m[c.t.rank]=c.t.name;
+  const m={};(anc||[]).forEach(a=>{m[a.rank]=a.name});m[c.t.rank]=c.t.name;
+  // Respaldo: el género es la primera palabra del nombre de la especie
+  if(!m.genus&&m.species)m.genus=m.species.split(' ')[0];
   if(c.gen){m.genus=c.gen;m.species='';delete m.subspecies}   // modo hongos: solo hasta el género
   const kg=m.kingdom;
   if(!kg)return fail('iNaturalist no devolvió el reino de este taxón; complétalo a mano.');
