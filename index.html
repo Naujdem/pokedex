@@ -480,6 +480,16 @@ body.selmode main{padding-bottom:90px}
 #feedf select{flex:0 0 auto;max-width:62vw;padding:7px 10px;font-size:.9rem}
 #feedf button{flex:0 0 auto;border-radius:999px;padding:7px 14px;font-size:.85rem}
 #feedmore{grid-column:1/-1;justify-self:center;padding:10px 20px;border-radius:999px}
+/* ---------- v8.0 · Escenarios ---------- */
+#escb{flex:0 0 auto;padding:9px 12px;font-size:1rem}
+#dlgesc{max-width:960px;padding:14px}
+#dlgesc .sthd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#dlgesc h2{margin:0}
+#escbox{overflow-x:auto;border-radius:10px;-webkit-overflow-scrolling:touch}
+#escbox svg{display:block;width:100%;height:auto}
+.escorg{cursor:pointer}
+.escorg:focus-visible{outline:3px solid var(--acc)}
+.escnom{font:700 13px "Bricolage Grotesque",system-ui,sans-serif;fill:#fff;stroke:#14241c;stroke-width:3px;paint-order:stroke}
 </style>
 </head>
 <body>
@@ -506,7 +516,7 @@ body.selmode main{padding-bottom:90px}
     <button id="imj">⬆ Importar fichas (JSON)</button><input type="file" id="imf" accept="application/json,.json" hidden>
     <hr>
     <button id="out" class="mout">Salir</button>
-    <div class="mfoot">Biotaxo dex · v7.9</div>
+    <div class="mfoot">Biotaxo dex · v8.0</div>
    </div>
   </div>
  </div>
@@ -524,7 +534,7 @@ body.selmode main{padding-bottom:90px}
 </section>
 <div class="app" id="app" hidden>
  <nav class="steps" id="steps" aria-label="Nivel taxonómico"></nav>
- <main><div class="tools"><input id="q" type="search" placeholder="Buscar: Felidae, mono, jaguar…" aria-label="Buscar"><select id="sortsel" aria-label="Ordenar especies"><option value="rec">Más recientes</option><option value="az">Nombre (A-Z)</option><option value="reino">Reino</option></select><button type="button" id="feedb" aria-pressed="false" title="Ver todas las especies como un feed, de la más reciente a la más antigua">📰 Feed</button><div id="feedf" hidden role="group" aria-label="Filtros del feed"><select id="f-reino" aria-label="Filtrar por reino"></select><select id="f-familia" aria-label="Filtrar por familia"></select><select id="f-genero" aria-label="Filtrar por género"></select><select id="f-per" aria-label="Filtrar por período"><option value="">Todo el tiempo</option><option value="d7">Últimos 7 días</option><option value="d30">Últimos 30 días</option><option value="y">Último año</option></select><button type="button" id="f-clr" hidden>✕ Limpiar</button></div><div class="fchips" id="fchips" role="group" aria-label="Filtros rápidos"><button type="button" data-f="all">Todas</button><button type="button" data-f="fav">★ Favoritas</button><button type="button" data-f="inc" data-t="⚠ Incompletas">⚠ Incompletas</button><button type="button" data-f="sinfoto" data-t="🚫 Sin foto">🚫 Sin foto</button></div></div><p class="crumb" id="crumb"></p><div id="lvinfo"></div><div class="grid" id="grid"></div><section id="detail" hidden></section></main>
+ <main><div class="tools"><input id="q" type="search" placeholder="Buscar: Felidae, mono, jaguar…" aria-label="Buscar"><select id="sortsel" aria-label="Ordenar especies"><option value="rec">Más recientes</option><option value="az">Nombre (A-Z)</option><option value="reino">Reino</option></select><button type="button" id="feedb" aria-pressed="false" title="Ver todas las especies como un feed, de la más reciente a la más antigua">📰 Feed</button><button type="button" id="escb" title="Ver tus especies en su hábitat">🏞️ Escenarios</button><div id="feedf" hidden role="group" aria-label="Filtros del feed"><select id="f-reino" aria-label="Filtrar por reino"></select><select id="f-familia" aria-label="Filtrar por familia"></select><select id="f-genero" aria-label="Filtrar por género"></select><select id="f-per" aria-label="Filtrar por período"><option value="">Todo el tiempo</option><option value="d7">Últimos 7 días</option><option value="d30">Últimos 30 días</option><option value="y">Último año</option></select><button type="button" id="f-clr" hidden>✕ Limpiar</button></div><div class="fchips" id="fchips" role="group" aria-label="Filtros rápidos"><button type="button" data-f="all">Todas</button><button type="button" data-f="fav">★ Favoritas</button><button type="button" data-f="inc" data-t="⚠ Incompletas">⚠ Incompletas</button><button type="button" data-f="sinfoto" data-t="🚫 Sin foto">🚫 Sin foto</button></div></div><p class="crumb" id="crumb"></p><div id="lvinfo"></div><div class="grid" id="grid"></div><section id="detail" hidden></section></main>
 </div>
 
 <div id="selbar" hidden><b id="selcount"></b><button type="button" id="selall">Todas / ninguna</button><button type="button" class="primary" id="selbulk">Editar en lote</button><button type="button" id="selx">Cancelar</button></div>
@@ -615,6 +625,12 @@ body.selmode main{padding-bottom:90px}
  <div id="stbody"></div>
  <div id="stbar"></div>
 </dialog>
+<dialog id="dlgesc">
+ <div class="sthd"><h2>🌲 Bosque</h2><button type="button" id="escx">✕ Cerrar</button></div>
+ <p class="hint" id="escinfo"></p>
+ <div id="escbox"></div>
+ <p class="hint">Toca un dibujo para abrir su ficha. Gris: sin foto o sin modelo todavía.</p>
+</dialog>
 <dialog id="dlgflor">
  <div class="sthd"><h2>🌸 Diagrama de la flor</h2><button type="button" id="flx">✕ Cerrar</button></div>
  <div id="flvistas" class="flvt" hidden></div>
@@ -664,6 +680,7 @@ body.selmode main{padding-bottom:90px}
 <script src="flor.js"></script>
 <script src="quizflor.js"></script>
 <script src="faltan.js"></script>
+<script src="escenario.js"></script>
 <script>
 /* El cliente de Supabase (SB) ahora se crea en supabase.js */
 const LV=['dominio','reino','filo','clase','orden','familia','genero','especie'];
