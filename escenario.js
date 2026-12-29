@@ -1,11 +1,13 @@
 /* ============================================================
-   escenario.js · Biotaxo dex  (v8.0 · Escenarios, paso 1: Bosque)
+   escenario.js · Biotaxo dex  (Escenarios: Bosque)
    Las especies cuyo campo opcional «Hábitat» es de bosque aparecen dibujadas
    en un bosque SVG, con modelos preestablecidos (sin IA):
      árbol, planta con flor, hongo, mamífero y ave.
    Color: se toma del centro de la foto. Sin foto (o sin modelo) → silueta gris.
    Tocar un dibujo abre la ficha.
    v8.1: máximo 5 especies por página; se pasa con las flechas o deslizando.
+   v8.2: chips Todos / Plantas / Animales / Hongos y primer miniescenario,
+   «Tronco caído» (hongos, líquenes, escarabajos y termitas).
    Usa (solo al ejecutarse): data, sel, path, chainFor, render, esc, $, sci, nom,
    resolveSrc, ls, lsSet, clearF, feedOff.
    ============================================================ */
@@ -13,11 +15,17 @@ const ESC_BOSQUE=['Bosques','Bosque húmedo tropical','Bosques andinos de monta�
 const escEnBosque=s=>String((s.rasgos||{}).habitat||'').split(', ').some(h=>ESC_BOSQUE.includes(h));
 const ESC_GRIS='#8b9290';
 const ESC_POR=5;let escPag=0;   // especies por página y página actual
+let escMini=false,escRei='',escPagB=0;   // ¿estamos en el tronco?, filtro de reino, página del bosque al que volver
+/* Lo pequeño que se ve en el miniescenario del tronco (no aparece en el bosque grande) */
+const escEnTronco=s=>s.reino==='Fungi'||(s.reino==='Animalia'&&/^(coleoptera|isoptera|blattodea)$/i.test(String(s.orden||'').trim()));
 
 /* Qué modelo le toca a cada especie (null = todavía no hay modelo) */
 function escTipo(s){
  const c=String(s.clase||'').trim().toLowerCase();
- if(s.reino==='Fungi')return 'hongo';
+ if(s.reino==='Fungi')return c==='lecanoromycetes'?'liquen':'hongo';
+ const o=String(s.orden||'').trim().toLowerCase();
+ if(s.reino==='Animalia'&&o==='coleoptera')return 'escarabajo';
+ if(s.reino==='Animalia'&&(o==='isoptera'||o==='blattodea'))return 'termita';
  if(s.reino==='Animalia')return c==='aves'?'ave':c==='mammalia'?'mamifero':null;
  if(s.reino==='Plantae')return /Árbol/.test((s.rasgos||{}).pl_habito||'')?'arbol':'flor';
  return null;
@@ -30,6 +38,9 @@ const ESC_M={
  hongo:{h:64,w:74,d:c=>'<path d="M-10 0Q-14 -26 -8 -34H8Q14 -26 10 0Z" fill="#eee4d2"/><path d="M-36 -32Q-30 -64 0 -64Q30 -64 36 -32Q0 -24 -36 -32Z" fill="'+c+'"/><g fill="#fff" opacity=".55"><circle cx="-15" cy="-45" r="5"/><circle cx="6" cy="-54" r="4"/><circle cx="19" cy="-42" r="4"/></g>'},
  mamifero:{h:84,w:124,d:c=>'<g fill="'+c+'"><path d="M-44 -48Q-62 -52 -58 -28Q-50 -42 -40 -40Z"/><rect x="-38" y="-30" width="10" height="30" rx="4"/><rect x="-22" y="-30" width="10" height="30" rx="4"/><rect x="12" y="-30" width="10" height="30" rx="4"/><rect x="27" y="-30" width="10" height="30" rx="4"/><ellipse cx="-2" cy="-42" rx="43" ry="23"/><circle cx="40" cy="-60" r="19"/><path d="M27 -72L28 -90L40 -78ZM42 -78L55 -88L55 -68Z"/><ellipse cx="57" cy="-54" rx="9" ry="7"/></g><circle cx="44" cy="-64" r="3" fill="#111"/><circle cx="64" cy="-55" r="2.5" fill="#111"/>'},
  ave:{h:62,w:96,d:c=>'<path d="M-6 -10V0M8 -10V0" stroke="#c98a2b" stroke-width="3"/><g fill="'+c+'"><path d="M-18 -30L-48 -44L-42 -22Z"/><ellipse cx="0" cy="-28" rx="26" ry="19"/><circle cx="20" cy="-45" r="14"/></g><path d="M-14 -34Q8 -42 14 -26Q-2 -10 -14 -34Z" fill="#000" opacity=".2"/><path d="M32 -48L48 -43L32 -39Z" fill="#e8a13a"/><circle cx="24" cy="-48" r="2.5" fill="#111"/>'},
+ liquen:{h:56,w:80,d:c=>'<g fill="'+c+'"><circle cx="-18" cy="-18" r="18"/><circle cx="6" cy="-30" r="22"/><circle cx="22" cy="-14" r="17"/><circle cx="0" cy="-10" r="16"/></g><g fill="#fff" opacity=".35"><circle cx="-18" cy="-20" r="7"/><circle cx="8" cy="-32" r="8"/><circle cx="21" cy="-14" r="5"/></g>'},
+ escarabajo:{h:64,w:70,d:c=>'<path d="M-16 -36L-32 -46M-18 -24L-34 -24M-16 -12L-30 0M16 -36L32 -46M18 -24L34 -24M16 -12L30 0M-5 -52L-16 -63M5 -52L16 -63" stroke="#1b1b1b" stroke-width="3" fill="none"/><ellipse cx="0" cy="-22" rx="20" ry="24" fill="'+c+'"/><circle cx="0" cy="-48" r="9" fill="#222"/><path d="M0 -42V2" stroke="#000" opacity=".4" stroke-width="2"/><ellipse cx="-9" cy="-30" rx="4" ry="9" fill="#fff" opacity=".25"/>'},
+ termita:{h:44,w:82,d:c=>'<path d="M-6 -10L-16 0M2 -10V0M10 -10L20 0M28 -26L38 -40M24 -28L24 -42" stroke="#3b2a1c" stroke-width="3" fill="none"/><g fill="'+c+'"><ellipse cx="-20" cy="-18" rx="18" ry="13"/><ellipse cx="4" cy="-17" rx="10" ry="9"/><circle cx="22" cy="-20" r="11"/></g><circle cx="26" cy="-23" r="2.5" fill="#111"/>'},
  otro:{h:54,w:70,d:c=>'<ellipse cx="0" cy="-26" rx="32" ry="26" fill="'+c+'"/><text x="0" y="-17" text-anchor="middle" font-size="26" fill="#fff">?</text>'}
 };
 
@@ -64,62 +75,96 @@ function escFondo(W){
  return h+'<rect y="330" width="'+W+'" height="190" fill="#6f9a4c"/><path d="M0 430Q'+W/4+' 405 '+W/2+' 432T'+W+' 420V520H0Z" fill="#587f3b"/>';
 }
 
-/* Cada modelo tiene su franja: aves arriba, árboles atrás, mamíferos en medio, flores y hongos delante */
-const ESC_F={ave:{y:110},arbol:{y:340},mamifero:{y:400},flor:{y:482}};
-const ESC_ORDEN=['ave','arbol','mamifero','otro','flor','hongo'];
+/* Tronco caído: la puerta al miniescenario (en el bosque) */
+const escPuerta=n=>'<g class="escpuerta" role="button" tabindex="0" aria-label="Entrar al tronco caído: '+n+(n===1?' especie':' especies')+'" transform="translate(326 490)">'
+ +'<rect x="-84" y="-52" width="170" height="80" fill="transparent"/><rect x="-78" y="-40" width="148" height="44" rx="10" fill="#7a5235"/>'
+ +'<path d="M-64 -27H30M-48 -14H48M-66 -5H-10" stroke="#5a3a24" stroke-width="3"/><ellipse cx="70" cy="-18" rx="13" ry="22" fill="#c89b6d"/><ellipse cx="70" cy="-18" rx="6" ry="11" fill="none" stroke="#8a6444" stroke-width="3"/>'
+ +'<path d="M-72 -40Q-50 -52 -30 -40Q-12 -49 6 -40Z" fill="#5f9a46"/><text class="escnom" x="0" y="21" text-anchor="middle">🔍 Tronco caído · '+n+'</text></g>';
+
+/* Primer plano del tronco */
+function escFondoTronco(){
+ let h='<rect width="420" height="520" fill="#33503c"/>';
+ for(let i=0;i<14;i++)h+='<circle cx="'+(i*67)%430+'" cy="'+(20+(i*53)%170)+'" r="'+(26+(i*11)%30)+'" fill="#4c7452" opacity=".55"/>';
+ h+='<rect y="400" width="420" height="120" fill="#5d4330"/>';
+ for(let i=0;i<22;i++)h+='<ellipse cx="'+(i*59)%420+'" cy="'+(425+(i*37)%85)+'" rx="17" ry="7" fill="'+(i%2?'#8a6a35':'#6f7f38')+'" transform="rotate('+(i*47)%180+' '+(i*59)%420+' '+(425+(i*37)%85)+')"/>';
+ return h+'<rect x="-30" y="200" width="480" height="230" rx="55" fill="#7a5235"/>'
+  +'<path d="M20 245H190M230 262H400M5 320H120M300 335H415M60 395H260" stroke="#5a3a24" stroke-width="6" stroke-linecap="round" fill="none"/>'
+  +'<path d="M-30 222Q30 186 90 212Q140 188 200 210Q150 222 100 220Q40 236 -30 240Z" fill="#5f9a46"/>';
+}
+/* 5 puestos fijos sobre el tronco */
+const ESC_PT=[[90,212],[300,212],[195,305],[88,392],[318,392]];
+
+/* En el bosque cada modelo tiene su franja: aves arriba, árboles atrás, mamíferos en medio, flores delante */
+const ESC_F={ave:{y:110},arbol:{y:340},mamifero:{y:388},flor:{y:482}};
+const ESC_ORDEN=['ave','arbol','mamifero','otro','flor'];
+const escDeRei=s=>!escRei||s.reino===escRei;
+function escLista(){return data.filter(s=>escEnBosque(s)&&escDeRei(s))}
 function escDibuja(){
- const box=$('escbox'),L=data.filter(escEnBosque);
+ const box=$('escbox'),T=escLista(),tronco=T.filter(escEnTronco),L=escMini?tronco:T.filter(s=>!escEnTronco(s));
  const np=Math.max(1,Math.ceil(L.length/ESC_POR));escPag=Math.min(Math.max(0,escPag),np-1);
  $('escnav').hidden=np<2;$('escpn').textContent=(escPag+1)+' / '+np;$('escant').disabled=!escPag;$('escsig').disabled=escPag>=np-1;
- const sinH=data.filter(s=>!String((s.rasgos||{}).habitat||'').trim()).length,otros=data.length-L.length-sinH;
- $('escinfo').textContent=L.length+(L.length===1?' especie':' especies')+' en el bosque'
-  +(sinH?' · '+sinH+' sin hábitat marcado':'')+(otros?' · '+otros+' de otros hábitats':'');
- if(!L.length){box.innerHTML='<p class="empty">Tu bosque está vacío. Abre una ficha, toca «Editar» y en «Hábitat» marca algún bosque o Selva.</p>';return}
+ $('esch').textContent=escMini?'🪵 Tronco caído':'🌲 Bosque';$('escvolver').hidden=!escMini;
+ document.querySelectorAll('#escchips button').forEach(b=>{const on=b.dataset.r===escRei;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
+ const sinH=data.filter(s=>!String((s.rasgos||{}).habitat||'').trim()).length,otros=data.length-data.filter(escEnBosque).length-sinH;
+ $('escinfo').textContent=escMini?L.length+(L.length===1?' especie':' especies')+' en el tronco'
+  :T.length+(T.length===1?' especie':' especies')+' en el bosque'+(sinH?' · '+sinH+' sin hábitat marcado':'')+(otros?' · '+otros+' de otros hábitats':'');
+ if(!T.length&&!escRei){box.innerHTML='<p class="empty">Tu bosque está vacío. Abre una ficha, toca «Editar» y en «Hábitat» marca algún bosque o Selva.</p>';return}
  const n={};
- const items=L.slice(escPag*ESC_POR,(escPag+1)*ESC_POR).map(s=>{
-  const t=escTipo(s)||'otro',fila=t==='hongo'?'flor':t==='otro'?'mamifero':t;   // flores y hongos comparten franja; mamíferos y los demás, otra
+ const items=L.slice(escPag*ESC_POR,(escPag+1)*ESC_POR).map((s,j)=>{
+  const t=escTipo(s)||'otro',fila=t==='otro'?'mamifero':t;
   const i=n[fila]=(n[fila]||0);n[fila]++;
-  return{s,t,fila,i};
+  return{s,t,fila,i,j};
  });
- const W=420;
- items.sort((a,b)=>ESC_ORDEN.indexOf(a.t)-ESC_ORDEN.indexOf(b.t));   // primero se pinta lo de atrás
- let h=escFondo(W),et='';   // los nombres van en una capa aparte, encima de todos los dibujos
- items.forEach(({s,t,fila,i})=>{
-  const M=ESC_M[t],F=ESC_F[fila],paso=(W-20)/n[fila],x=fila==='mamifero'&&n[fila]===1&&n.arbol?300:10+paso*(i+.5),   // para no tapar el árbol
-   y=F.y+(i%2?(n[fila]>3?34:14):0);
-  const k=Math.min(1,(paso+14)/M.w);   // si en una franja hay muchos, se achican un poco
+ if(!escMini)items.sort((a,b)=>ESC_ORDEN.indexOf(a.t)-ESC_ORDEN.indexOf(b.t));   // primero se pinta lo de atrás
+ let h=escMini?escFondoTronco():escFondo(420),et='';   // los nombres van en una capa aparte, encima de todos los dibujos
+ if(!escMini)h+=escPuerta(tronco.length);
+ items.forEach(({s,t,fila,i,j})=>{
+  const M=ESC_M[t];let x,y,k;
+  if(escMini){[x,y]=ESC_PT[j];k=1.45}
+  else{
+   const ancho=fila==='flor'?230:400,paso=ancho/n[fila];   // las flores dejan libre la esquina del tronco
+   x=fila==='mamifero'&&n[fila]===1&&n.arbol?300:10+paso*(i+.5);   // para no tapar el árbol
+   y=ESC_F[fila].y+(i%2?(n[fila]>3?34:14):0);
+   k=Math.min(1,(paso+14)/M.w);   // si en una franja hay muchos, se achican un poco
+  }
   const nombre=nom(s),corto=nombre.length>15?nombre.slice(0,14)+'…':nombre;
   const col=(t!=='otro'&&escCol[s.foto])||ESC_GRIS;
   h+='<g class="escorg" role="button" tabindex="0" data-id="'+esc(s.id)+'" aria-label="Abrir '+esc(nombre)+'" transform="translate('+Math.round(x)+' '+y+')"><title>'+esc(nombre)+' · '+esc(sci(s))+'</title>'
-   +'<rect x="'+(-M.w/2)+'" y="'+(-M.h)+'" width="'+M.w+'" height="'+(M.h+20)+'" fill="transparent"/>'
-   +'<g transform="scale('+k.toFixed(2)+')"><g class="escfig">'+M.d(col)+'</g></g></g>';
+   +'<g transform="scale('+k.toFixed(2)+')"><rect x="'+(-M.w/2)+'" y="'+(-M.h)+'" width="'+M.w+'" height="'+(M.h+4)+'" fill="transparent"/><g class="escfig">'+M.d(col)+'</g></g></g>';
   et+='<text class="escnom escorg" data-id="'+esc(s.id)+'" x="'+Math.round(x)+'" y="'+(y+17)+'" text-anchor="middle">'+esc(corto)+'</text>';
  });
- box.innerHTML='<svg viewBox="0 0 '+W+' 520" aria-label="Bosque con tus especies">'+h+et+'</svg>';
+ if(!L.length&&escMini)et+='<text class="escnom" x="210" y="120" text-anchor="middle">Aún no hay especies en el tronco</text>';
+ box.innerHTML='<svg viewBox="0 0 420 520" aria-label="'+(escMini?'Tronco caído':'Bosque')+' con tus especies">'+h+et+'</svg>';
+ escPinta(items);
 }
-
-function escPasar(d){escPag+=d;escDibuja()}
-async function escAbrir(){
- escPag=0;escDibuja();$('dlgesc').showModal();
- for(const s of data.filter(escEnBosque)){
-  if(!s.foto||!escTipo(s))continue;
+/* Pone el color de la foto a los dibujos que se están viendo */
+async function escPinta(items){
+ for(const {s,t} of items){
+  if(!s.foto||t==='otro')continue;
   try{
    const c=await escColor(s.foto),g=$('escbox').querySelector('g.escorg[data-id="'+CSS.escape(String(s.id))+'"] .escfig');
-   if(g)g.innerHTML=ESC_M[escTipo(s)].d(c);
+   if(g)g.innerHTML=ESC_M[t].d(c);
   }catch(_){}   // sin Drive o sin conexión: se queda en gris
  }
 }
+function escEntrar(){escPagB=escPag;escPag=0;escMini=true;escDibuja()}
+function escSalir(){escMini=false;escPag=escPagB;escDibuja()}
+function escPasar(d){escPag+=d;escDibuja()}
+function escAbrir(){escPag=0;escMini=false;escRei='';escDibuja();$('dlgesc').showModal()}
 
 document.addEventListener('DOMContentLoaded',()=>{
  const d=$('dlgesc');
  $('escb').onclick=escAbrir;
  $('escx').onclick=()=>d.close();
+ $('escvolver').onclick=escSalir;
+ $('escchips').onclick=e=>{const b=e.target.closest('button[data-r]');if(!b)return;escRei=b.dataset.r;escPag=escPagB=0;escDibuja()};
  $('escant').onclick=()=>escPasar(-1);$('escsig').onclick=()=>escPasar(1);
  /* deslizar con el dedo: hacia la izquierda pasa a la siguiente */
  let x0=null,y0=0;
  $('escbox').ontouchstart=e=>{x0=e.touches.length===1?e.touches[0].clientX:null;if(x0!==null)y0=e.touches[0].clientY};
  $('escbox').ontouchend=e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)escPasar(dx<0?1:-1)};
  const abrir=e=>{
+  if(e.target.closest('.escpuerta'))return escEntrar();
   const g=e.target.closest('.escorg');if(!g)return;
   const s=data.find(x=>String(x.id)===g.dataset.id);if(!s)return;
   d.close();feedOff();clearF();sel=s.id;path=chainFor(s);render();scrollTo(0,0);

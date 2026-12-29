@@ -491,7 +491,13 @@ body.selmode main{padding-bottom:90px}
 #escnav button{min-width:56px;min-height:44px}
 #escnav button:disabled{opacity:.35}
 #escbox svg{display:block;width:100%;height:auto}
-.escorg{cursor:pointer}
+#escchips{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
+#escchips button{flex:0 0 auto;border-radius:999px;padding:6px 7px;font-size:.78rem}
+#escchips button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:700}
+#escvolver{margin-top:8px}
+#escvolver[hidden]{display:none}
+.escorg,.escpuerta{cursor:pointer}
+.escpuerta:focus-visible{outline:3px solid var(--acc)}
 .escorg:focus-visible{outline:3px solid var(--acc)}
 .escnom{font:700 13px "Bricolage Grotesque",system-ui,sans-serif;fill:#fff;stroke:#14241c;stroke-width:3px;paint-order:stroke}
 </style>
@@ -520,7 +526,7 @@ body.selmode main{padding-bottom:90px}
     <button id="imj">⬆ Importar fichas (JSON)</button><input type="file" id="imf" accept="application/json,.json" hidden>
     <hr>
     <button id="out" class="mout">Salir</button>
-    <div class="mfoot">Biotaxo dex · v8.1</div>
+    <div class="mfoot">Biotaxo dex · v8.2</div>
    </div>
   </div>
  </div>
@@ -630,7 +636,9 @@ body.selmode main{padding-bottom:90px}
  <div id="stbar"></div>
 </dialog>
 <dialog id="dlgesc">
- <div class="sthd"><h2>🌲 Bosque</h2><button type="button" id="escx">✕ Cerrar</button></div>
+ <div class="sthd"><h2 id="esch">🌲 Bosque</h2><button type="button" id="escx">✕ Cerrar</button></div>
+ <div id="escchips" role="group" aria-label="Filtrar por reino"><button type="button" data-r="">Todos</button><button type="button" data-r="Plantae">🌿 Plantas</button><button type="button" data-r="Animalia">🐾 Animales</button><button type="button" data-r="Fungi">🍄 Hongos</button></div>
+ <button type="button" id="escvolver" hidden>← Volver al bosque</button>
  <p class="hint" id="escinfo"></p>
  <div id="escbox"></div>
  <div id="escnav" hidden><button type="button" id="escant" aria-label="Página anterior">◀</button><span id="escpn" role="status"></span><button type="button" id="escsig" aria-label="Página siguiente">▶</button></div>
