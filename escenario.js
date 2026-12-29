@@ -10,6 +10,8 @@
    «Tronco caído» (hongos, líquenes, escarabajos y termitas).
    v8.3: los demás escenarios según el Hábitat (Campo abierto, Agua, Relieve,
    Intervenido, Otros) y el Vivero para las especies sin hábitat.
+   v8.4: modelos de reptil (lagarto, serpiente, tortuga), rana, pez, mariposa
+   y araña. El pez y la rana van siempre dentro del agua.
    Usa (solo al ejecutarse): data, sel, path, chainFor, render, esc, $, sci, nom,
    resolveSrc, ls, lsSet, clearF, feedOff.
    ============================================================ */
@@ -39,6 +41,10 @@ let escMini=false,escRei='',escPagB=0;   // ¿estamos en el tronco?, filtro de r
 /* Lo pequeño que se ve en el miniescenario del tronco (no aparece en el bosque grande) */
 const escEnTronco=s=>s.reino==='Fungi'||(s.reino==='Animalia'&&/^(coleoptera|isoptera|blattodea)$/i.test(String(s.orden||'').trim()));
 
+/* GBIF suele dejar vacía la clase de los peces: también se reconocen por el orden */
+const ESC_PEZ=/^(actinopter(i|ygii)|elasmobranchii|chondrichthyes|osteichthyes|sarcopterygii|dipneusti|holocephali|teleostei|petromyzonti|myxini)$/;
+const ESC_PEZ_O=/^(characiformes|siluriformes|gymnotiformes|cypriniformes|cyprinodontiformes|cichliformes|perciformes|salmoniformes|synbranchiformes|osteoglossiformes|acanthuriformes|carangiformes|tetraodontiformes|anguilliformes|clupeiformes|pleuronectiformes|syngnathiformes|beloniformes|mugiliformes|scombriformes|gobiiformes|carcharhiniformes|myliobatiformes|lamniformes)$/;
+
 /* Qué modelo le toca a cada especie (null = todavía no hay modelo) */
 function escTipo(s){
  const c=String(s.clase||'').trim().toLowerCase();
@@ -46,10 +52,24 @@ function escTipo(s){
  const o=String(s.orden||'').trim().toLowerCase();
  if(s.reino==='Animalia'&&o==='coleoptera')return 'escarabajo';
  if(s.reino==='Animalia'&&(o==='isoptera'||o==='blattodea'))return 'termita';
- if(s.reino==='Animalia')return c==='aves'?'ave':c==='mammalia'?'mamifero':null;
+ if(s.reino==='Animalia'){
+  if(c==='aves')return 'ave';
+  if(c==='mammalia')return 'mamifero';
+  if(o==='lepidoptera')return 'mariposa';
+  if(o==='araneae')return 'arana';
+  if(o==='serpentes'||/^(serpentes|ophidia)$/i.test(String((s.rasgos||{}).suborden||'').trim()))return 'serpiente';
+  if(o==='testudines'||c==='testudines')return 'tortuga';
+  if(c==='amphibia')return o==='caudata'?'lagarto':o==='gymnophiona'?'serpiente':'rana';
+  if(/^(reptilia|squamata|crocodylia|sphenodontia)$/.test(c)||/^(squamata|crocodylia)$/.test(o))return escSerp.test(String(s.familia||'').trim())?'serpiente':'lagarto';
+  if(ESC_PEZ.test(c)||ESC_PEZ_O.test(o))return 'pez';
+  return null;
+ }
  if(s.reino==='Plantae')return /Árbol/.test((s.rasgos||{}).pl_habito||'')?'arbol':'flor';
  return null;
 }
+
+/* Familias de serpientes (para las fichas que solo dicen Squamata) */
+const escSerp=/^(colubridae|dipsadidae|viperidae|elapidae|boidae|pythonidae|typhlopidae|leptotyphlopidae|aniliidae|anomalepididae|tropidophiidae)$/i;
 
 /* Modelos: se dibujan con los pies en (0,0). c = color principal */
 const ESC_M={
@@ -61,6 +81,15 @@ const ESC_M={
  liquen:{h:56,w:80,d:c=>'<g fill="'+c+'"><circle cx="-18" cy="-18" r="18"/><circle cx="6" cy="-30" r="22"/><circle cx="22" cy="-14" r="17"/><circle cx="0" cy="-10" r="16"/></g><g fill="#fff" opacity=".35"><circle cx="-18" cy="-20" r="7"/><circle cx="8" cy="-32" r="8"/><circle cx="21" cy="-14" r="5"/></g>'},
  escarabajo:{h:64,w:70,d:c=>'<path d="M-16 -36L-32 -46M-18 -24L-34 -24M-16 -12L-30 0M16 -36L32 -46M18 -24L34 -24M16 -12L30 0M-5 -52L-16 -63M5 -52L16 -63" stroke="#1b1b1b" stroke-width="3" fill="none"/><ellipse cx="0" cy="-22" rx="20" ry="24" fill="'+c+'"/><circle cx="0" cy="-48" r="9" fill="#222"/><path d="M0 -42V2" stroke="#000" opacity=".4" stroke-width="2"/><ellipse cx="-9" cy="-30" rx="4" ry="9" fill="#fff" opacity=".25"/>'},
  termita:{h:44,w:82,d:c=>'<path d="M-6 -10L-16 0M2 -10V0M10 -10L20 0M28 -26L38 -40M24 -28L24 -42" stroke="#3b2a1c" stroke-width="3" fill="none"/><g fill="'+c+'"><ellipse cx="-20" cy="-18" rx="18" ry="13"/><ellipse cx="4" cy="-17" rx="10" ry="9"/><circle cx="22" cy="-20" r="11"/></g><circle cx="26" cy="-23" r="2.5" fill="#111"/>'},
+ lagarto:{h:50,w:128,d:c=>'<g stroke="'+c+'" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M-12 -16L-22 -4L-30 -3M-16 -24L-28 -28L-32 -38M22 -16L32 -4L40 -3M18 -24L28 -32L26 -41"/></g><path d="M-62 -2Q-44 -4 -26 -18Q-8 -36 26 -30Q34 -44 50 -40Q66 -34 62 -24Q52 -14 34 -16Q8 -4 -18 -10Q-38 2 -62 -2Z" fill="'+c+'"/><g fill="#000" opacity=".2"><circle cx="-8" cy="-21" r="3.5"/><circle cx="6" cy="-24" r="3.5"/><circle cx="20" cy="-22" r="3"/></g><circle cx="49" cy="-31" r="3" fill="#111"/>'},
+ serpiente:{h:66,w:118,d:c=>'<path d="M-56 -6Q-40 -24 -22 -8T14 -8Q34 -12 30 -30Q27 -44 40 -46" stroke="'+c+'" stroke-width="13" stroke-linecap="round" fill="none"/><ellipse cx="44" cy="-47" rx="13" ry="10" fill="'+c+'"/><path d="M-46 -12L-40 -16M-24 -9L-18 -5M2 -6L9 -11M29 -24L33 -31" stroke="#000" opacity=".25" stroke-width="6"/><path d="M56 -46L64 -46L68 -50M64 -46L68 -42" stroke="#c0392b" stroke-width="2" fill="none"/><circle cx="47" cy="-50" r="2.5" fill="#111"/>'},
+ tortuga:{h:58,w:106,d:c=>'<g fill="#7d8f55"><rect x="-32" y="-18" width="14" height="18" rx="6"/><rect x="14" y="-18" width="14" height="18" rx="6"/><path d="M-38 -18L-52 -12L-38 -12Z"/><path d="M28 -26Q34 -48 46 -44Q56 -38 50 -28Q42 -20 28 -18Z"/></g><path d="M-40 -16Q-36 -56 -2 -56Q32 -56 36 -16Z" fill="'+c+'"/><path d="M-40 -16H36M-18 -18L-12 -38H8L16 -18M-12 -38L-22 -48M8 -38L18 -48M-2 -38V-55" stroke="#000" opacity=".3" stroke-width="2.5" fill="none"/><circle cx="45" cy="-37" r="2.5" fill="#111"/>'},
+ rana:{h:62,w:92,agua:1,d:c=>'<g fill="'+c+'"><path d="M-22 -26Q-46 -30 -40 -8L-20 -2L-12 -14ZM22 -26Q46 -30 40 -8L20 -2L12 -14Z"/><ellipse cx="0" cy="-26" rx="28" ry="22"/><circle cx="-15" cy="-47" r="11"/><circle cx="15" cy="-47" r="11"/></g><ellipse cx="0" cy="-17" rx="17" ry="11" fill="#fff" opacity=".3"/><g fill="#fff"><circle cx="-15" cy="-49" r="6"/><circle cx="15" cy="-49" r="6"/></g><g fill="#111"><circle cx="-15" cy="-49" r="3"/><circle cx="15" cy="-49" r="3"/></g><path d="M-12 -30Q0 -22 12 -30" stroke="#111" stroke-width="2" fill="none"/>',
+  velo:'<path d="M-44 -15Q-33 -21 -22 -15T0 -15T22 -15T44 -15V3Q0 14 -44 3Z" fill="#4a93b8" opacity=".75"/><path d="M-44 -15Q-33 -21 -22 -15T0 -15T22 -15T44 -15" stroke="#d5eef5" stroke-width="2.5" fill="none"/>'},
+ pez:{h:56,w:100,agua:1,d:c=>'<g fill="'+c+'"><path d="M-26 -26L-50 -46L-46 -26L-50 -6Z"/><path d="M-10 -42Q4 -60 20 -42ZM-4 -10Q4 4 14 -10Z"/><ellipse cx="6" cy="-26" rx="36" ry="20"/></g><path d="M20 -42Q10 -26 20 -10M-10 -32q7 6 0 12M2 -36q7 6 0 12" stroke="#000" opacity=".25" stroke-width="2.5" fill="none"/><circle cx="28" cy="-31" r="5" fill="#fff"/><circle cx="29" cy="-31" r="2.8" fill="#111"/>',
+  velo:'<g fill="none" stroke="#d5eef5" stroke-width="2"><circle cx="48" cy="-38" r="3"/><circle cx="43" cy="-50" r="4"/></g><rect x="-52" y="-48" width="102" height="52" rx="24" fill="#4a93b8" opacity=".18"/>'},
+ mariposa:{h:76,w:92,d:c=>'<g fill="'+c+'" stroke="#222" stroke-width="2.5"><path d="M0 -40Q-18 -78 -42 -68Q-46 -40 0 -36ZM0 -40Q18 -78 42 -68Q46 -40 0 -36ZM0 -36Q-38 -34 -32 -12Q-18 0 0 -32ZM0 -36Q38 -34 32 -12Q18 0 0 -32Z"/></g><g fill="#fff" opacity=".6"><circle cx="-28" cy="-58" r="5"/><circle cx="28" cy="-58" r="5"/><circle cx="-20" cy="-19" r="3.5"/><circle cx="20" cy="-19" r="3.5"/></g><ellipse cx="0" cy="-32" rx="4.5" ry="20" fill="#222"/><path d="M-2 -51L-12 -68M2 -51L12 -68" stroke="#222" stroke-width="2" fill="none"/><g fill="#222"><circle cx="-12" cy="-69" r="3"/><circle cx="12" cy="-69" r="3"/></g>'},
+ arana:{h:58,w:92,d:c=>'<path d="M-8 -30L-30 -52L-44 -34M-10 -26L-36 -36L-46 -14M-10 -20L-34 -20L-42 0M-8 -16L-22 -6L-24 2M8 -30L30 -52L44 -34M10 -26L36 -36L46 -14M10 -20L34 -20L42 0M8 -16L22 -6L24 2" stroke="#2b2320" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/><g fill="'+c+'" stroke="#2b2320" stroke-width="2"><ellipse cx="0" cy="-34" rx="17" ry="19"/><circle cx="0" cy="-13" r="11"/></g><g fill="#fff"><circle cx="-4" cy="-12" r="3"/><circle cx="4" cy="-12" r="3"/></g><g fill="#111"><circle cx="-4" cy="-11" r="1.6"/><circle cx="4" cy="-11" r="1.6"/></g>'},
  otro:{h:54,w:70,d:c=>'<ellipse cx="0" cy="-26" rx="32" ry="26" fill="'+c+'"/><text x="0" y="-17" text-anchor="middle" font-size="26" fill="#fff">?</text>'}
 };
 
@@ -136,9 +165,10 @@ function escFondoTronco(){
 /* 5 puestos fijos sobre el tronco */
 const ESC_PT=[[90,212],[300,212],[195,305],[88,392],[318,392]];
 
-/* En el bosque cada modelo tiene su franja: aves arriba, árboles atrás, mamíferos en medio, flores delante */
-const ESC_F={ave:{y:110},arbol:{y:340},mamifero:{y:388},flor:{y:482}};
-const ESC_ORDEN=['ave','arbol','mamifero','otro','flor','hongo','liquen','escarabajo','termita'];
+/* En el bosque cada modelo tiene su franja: aves arriba, árboles atrás, mariposas volando, mamíferos en medio, flores y animales pequeños delante */
+const escCharco='<ellipse cx="0" cy="-3" rx="56" ry="17" fill="#4a93b8" stroke="#8d7a55" stroke-width="4"/><path d="M-40 -6q10 -6 20 0M14 6q10 -6 20 0" stroke="#bfe3ee" stroke-width="2" fill="none"/>';
+const ESC_F={ave:{y:110},mariposa:{y:235},agua:{y:496},arbol:{y:340},mamifero:{y:388},flor:{y:482}};
+const ESC_ORDEN=['ave','arbol','mamifero','otro','mariposa','rana','pez','flor','serpiente','lagarto','tortuga','arana','hongo','liquen','escarabajo','termita'];
 const escDeRei=s=>!escRei||s.reino===escRei;
 function escLista(){return data.filter(s=>escEn(escCual,s)&&escDeRei(s))}
 /* Lista desplegable con cuántas especies hay en cada escenario («Otros» solo aparece si tiene algo) */
@@ -159,7 +189,8 @@ function escDibuja(){
  if(!T.length&&!escRei){box.innerHTML='<p class="empty">'+(escCual==='vivero'?'El vivero está vacío: todas tus fichas tienen hábitat.':'Aún no hay especies aquí. Abre una ficha, toca «Editar» y marca en «Hábitat»: '+ESC_S[escCual].h.join(', ')+'.')+'</p>';return}
  const n={};
  const items=L.slice(escPag*ESC_POR,(escPag+1)*ESC_POR).map((s,j)=>{
-  const t=escTipo(s)||'otro',fila=t==='otro'?'mamifero':ESC_F[t]?t:'flor';   // hongos y bichos pequeños van delante, con las flores
+  const t=escTipo(s)||'otro';   // hongos y animales pequeños van delante, con las flores
+  const fila=t==='otro'?'mamifero':ESC_M[t].agua&&escCual==='agua'?'agua':ESC_F[t]?t:'flor';
   const i=n[fila]=(n[fila]||0);n[fila]++;
   return{s,t,fila,i,j};
  });
@@ -171,14 +202,17 @@ function escDibuja(){
   if(escMini){[x,y]=ESC_PT[j];k=1.45}
   else{
    const ancho=fila==='flor'&&bq?230:400,paso=ancho/n[fila];   // las flores dejan libre la esquina del tronco
+   const dos=fila==='flor'&&n[fila]>2;   // delante, si hay varios, van en dos alturas y así no se achican tanto
    x=fila==='mamifero'&&n[fila]===1&&n.arbol?300:10+paso*(i+.5);   // para no tapar el árbol
-   y=ESC_F[fila].y+(i%2?(n[fila]>3?34:14):0);
-   k=Math.min(1,(paso+14)/M.w);   // si en una franja hay muchos, se achican un poco
+   y=ESC_F[fila].y+(i%2?(fila==='flor'?-(dos?62:0):n[fila]>3?34:14):0);
+   if(escCual==='agua'){if(fila==='flor')y-=70;if(fila==='agua')y=ESC_F.agua.y-(i%2?18:0)}   // plantas en la orilla; peces y ranas en el agua
+   k=Math.min(1,((dos?2:1)*paso+14)/M.w);   // si en una franja hay muchos, se achican un poco
+   x=Math.max(x,M.w*k/2+4);
   }
   const nombre=nom(s),corto=nombre.length>15?nombre.slice(0,14)+'…':nombre;
   const col=(t!=='otro'&&escCol[s.foto])||ESC_GRIS;
   h+='<g class="escorg" role="button" tabindex="0" data-id="'+esc(s.id)+'" aria-label="Abrir '+esc(nombre)+'" transform="translate('+Math.round(x)+' '+y+')"><title>'+esc(nombre)+' · '+esc(sci(s))+'</title>'
-   +'<g transform="scale('+k.toFixed(2)+')"><rect x="'+(-M.w/2)+'" y="'+(-M.h)+'" width="'+M.w+'" height="'+(M.h+4)+'" fill="transparent"/><g class="escfig">'+M.d(col)+'</g></g></g>';
+   +'<g transform="scale('+k.toFixed(2)+')">'+(M.agua&&(escMini||escCual!=='agua')?escCharco:'')+'<rect x="'+(-M.w/2)+'" y="'+(-M.h)+'" width="'+M.w+'" height="'+(M.h+4)+'" fill="transparent"/><g class="escfig">'+M.d(col)+'</g>'+(M.velo||'')+'</g></g>';
   et+='<text class="escnom escorg" data-id="'+esc(s.id)+'" x="'+Math.round(x)+'" y="'+(y+17)+'" text-anchor="middle">'+esc(corto)+'</text>';
  });
  if(!L.length&&escMini)et+='<text class="escnom" x="210" y="120" text-anchor="middle">Aún no hay especies en el tronco</text>';
