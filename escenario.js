@@ -12,6 +12,7 @@
    Intervenido, Otros) y el Vivero para las especies sin hábitat.
    v8.4: modelos de reptil (lagarto, serpiente, tortuga), rana, pez, mariposa
    y araña. El pez y la rana van siempre dentro del agua.
+   v8.6: editor de nodos y «Mis modelos» (en modelos.js).
    v8.5: miniescenarios «Hojarasca» (hormigas, lombrices, arañas) y «Arbusto»
    (mariposas, abejas, orugas) en el bosque; modelos nuevos de esos animales.
    Usa (solo al ejecutarse): data, sel, path, chainFor, render, esc, $, sci, nom,
@@ -39,6 +40,7 @@ function escEn(k,s){
 let escCual='bosque';
 const ESC_GRIS='#8b9290';
 const ESC_POR=5;let escPag=0;   // especies por página y página actual
+let escEditar=false;   // «Editar dibujos» encendido: tocar un dibujo abre el editor
 let escMini='',escRei='',escPagB=0;   // miniescenario abierto ('' = ninguno), filtro de reino, página del bosque al que volver
 /* Lo pequeño que se ve en el miniescenario del tronco (no aparece en el bosque grande) */
 const escEnTronco=s=>s.reino==='Fungi'||(s.reino==='Animalia'&&/^(coleoptera|isoptera|blattodea)$/i.test(String(s.orden||'').trim()));
@@ -253,9 +255,9 @@ function escDibuja(){
    x=Math.max(x,M.w*k/2+4);
   }
   const nombre=nom(s),corto=nombre.length>15?nombre.slice(0,14)+'…':nombre;
-  const col=(t!=='otro'&&escCol[s.foto])||ESC_GRIS;
+  const col=((t!=='otro'||modDe(s))&&escCol[s.foto])||ESC_GRIS;
   h+='<g class="escorg" role="button" tabindex="0" data-id="'+esc(s.id)+'" aria-label="Abrir '+esc(nombre)+'" transform="translate('+Math.round(x)+' '+y+')"><title>'+esc(nombre)+' · '+esc(sci(s))+'</title>'
-   +'<g transform="scale('+k.toFixed(2)+')">'+(M.agua&&(escMini||escCual!=='agua')?escCharco:'')+'<rect x="'+(-M.w/2)+'" y="'+(-M.h)+'" width="'+M.w+'" height="'+(M.h+4)+'" fill="transparent"/><g class="escfig">'+M.d(col)+'</g>'+(M.velo||'')+'</g></g>';
+   +'<g transform="scale('+k.toFixed(2)+')">'+(M.agua&&(escMini||escCual!=='agua')?escCharco:'')+'<rect x="'+(-M.w/2)+'" y="'+(-M.h)+'" width="'+M.w+'" height="'+(M.h+4)+'" fill="transparent"/><g class="escfig">'+escFig(s,t,col)+'</g>'+(M.velo||'')+'</g></g>';
   et+='<text class="escnom escorg" data-id="'+esc(s.id)+'" x="'+Math.round(x)+'" y="'+(y+17)+'" text-anchor="middle">'+esc(corto)+'</text>';
  });
  if(!L.length&&MI)et+='<text class="escnom" x="210" y="120" text-anchor="middle">Aún no hay especies '+MI.en+'</text>';
@@ -265,21 +267,28 @@ function escDibuja(){
 /* Pone el color de la foto a los dibujos que se están viendo */
 async function escPinta(items){
  for(const {s,t} of items){
-  if(!s.foto||t==='otro')continue;
+  if(!s.foto||t==='otro'&&!modDe(s))continue;
   try{
    const c=await escColor(s.foto),g=$('escbox').querySelector('g.escorg[data-id="'+CSS.escape(String(s.id))+'"] .escfig');
-   if(g)g.innerHTML=ESC_M[t].d(c);
+   if(g)g.innerHTML=escFig(s,t,c);
   }catch(_){}   // sin Drive o sin conexión: se queda en gris
  }
 }
 function escEntrar(m){escPagB=escPag;escPag=0;escMini=m;escDibuja()}
 function escSalir(){escMini='';escPag=escPagB;escDibuja()}
 function escPasar(d){escPag+=d;escDibuja()}
-function escAbrir(){
+function escModoEditar(on){
+ escEditar=on;
+ const b=$('escedit');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+ $('escpie').textContent=on?'Toca un dibujo para editarlo.':'Toca un dibujo para abrir su ficha. Gris: sin foto o sin modelo todavía.';
+}
+async function escAbrir(){
+ await modCarga();escModoEditar(false);
  escPag=0;escMini='';escRei='';
  const g=ls('bdx_esc'),hay=k=>data.some(s=>escEn(k,s));   // el último que viste; si está vacío, el primero con especies
  escCual=ESC_S[g]&&hay(g)?g:Object.keys(ESC_S).find(hay)||'bosque';
  escDibuja();$('dlgesc').showModal();
+ modSync().then(c=>{if(c&&$('dlgesc').open)escDibuja()});
 }
 
 document.addEventListener('DOMContentLoaded',()=>{
@@ -287,6 +296,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('escb').onclick=escAbrir;
  $('escx').onclick=()=>d.close();
  $('escvolver').onclick=escSalir;
+ $('escedit').onclick=()=>escModoEditar(!escEditar);
+ $('escmis').onclick=()=>misAbrir();
  $('escsel').onchange=e=>{escCual=e.target.value;escPag=escPagB=0;lsSet('bdx_esc',escCual);escDibuja()};
  $('escchips').onclick=e=>{const b=e.target.closest('button[data-r]');if(!b)return;escRei=b.dataset.r;escPag=escPagB=0;escDibuja()};
  $('escant').onclick=()=>escPasar(-1);$('escsig').onclick=()=>escPasar(1);
@@ -298,6 +309,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const p=e.target.closest('.escpuerta');if(p)return escEntrar(p.dataset.m);
   const g=e.target.closest('.escorg');if(!g)return;
   const s=data.find(x=>String(x.id)===g.dataset.id);if(!s)return;
+  if(escEditar)return modEditar(s);
   d.close();feedOff();clearF();sel=s.id;path=chainFor(s);render();scrollTo(0,0);
  };
  $('escbox').onclick=abrir;

@@ -90,7 +90,7 @@ $('set-save').onclick=async()=>{
 
 $('out').onclick=async()=>{
  if(!SB)return;await flush();
- if((await dbAll('cola')).length&&!confirm('Hay fichas sin subir que se perderán si sales ahora. ¿Salir de todos modos?'))return;
+ if(((await dbAll('cola')).length||(typeof modSync==='function'&&(await modSync(),MODS.some(m=>m.pend))))&&!confirm('Hay fichas o modelos sin subir que se perderán si sales ahora. ¿Salir de todos modos?'))return;
  off=false;await dbClear('especies');await dbClear('cola');await dbClear('meta');await dbClear('fotos');gdForget();SB.auth.signOut();
 };
 
