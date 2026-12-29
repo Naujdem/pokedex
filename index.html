@@ -495,6 +495,8 @@ body.selmode main{padding-bottom:90px}
 #escchips button{flex:0 0 auto;border-radius:999px;padding:6px 7px;font-size:.78rem}
 #escchips button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:700}
 #escvolver{margin-top:8px}
+#escsel{margin-top:10px}
+#escsel[hidden]{display:none}
 #escvolver[hidden]{display:none}
 .escorg,.escpuerta{cursor:pointer}
 .escpuerta:focus-visible{outline:3px solid var(--acc)}
@@ -526,7 +528,7 @@ body.selmode main{padding-bottom:90px}
     <button id="imj">⬆ Importar fichas (JSON)</button><input type="file" id="imf" accept="application/json,.json" hidden>
     <hr>
     <button id="out" class="mout">Salir</button>
-    <div class="mfoot">Biotaxo dex · v8.2</div>
+    <div class="mfoot">Biotaxo dex · v8.3</div>
    </div>
   </div>
  </div>
@@ -637,6 +639,7 @@ body.selmode main{padding-bottom:90px}
 </dialog>
 <dialog id="dlgesc">
  <div class="sthd"><h2 id="esch">🌲 Bosque</h2><button type="button" id="escx">✕ Cerrar</button></div>
+ <select id="escsel" aria-label="Escenario"></select>
  <div id="escchips" role="group" aria-label="Filtrar por reino"><button type="button" data-r="">Todos</button><button type="button" data-r="Plantae">🌿 Plantas</button><button type="button" data-r="Animalia">🐾 Animales</button><button type="button" data-r="Fungi">🍄 Hongos</button></div>
  <button type="button" id="escvolver" hidden>← Volver al bosque</button>
  <p class="hint" id="escinfo"></p>
