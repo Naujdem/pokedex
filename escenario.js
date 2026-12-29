@@ -5,12 +5,14 @@
      árbol, planta con flor, hongo, mamífero y ave.
    Color: se toma del centro de la foto. Sin foto (o sin modelo) → silueta gris.
    Tocar un dibujo abre la ficha.
+   v8.1: máximo 5 especies por página; se pasa con las flechas o deslizando.
    Usa (solo al ejecutarse): data, sel, path, chainFor, render, esc, $, sci, nom,
    resolveSrc, ls, lsSet, clearF, feedOff.
    ============================================================ */
 const ESC_BOSQUE=['Bosques','Bosque húmedo tropical','Bosques andinos de montaña','Bosques secos tropicales','Selva'];
 const escEnBosque=s=>String((s.rasgos||{}).habitat||'').split(', ').some(h=>ESC_BOSQUE.includes(h));
 const ESC_GRIS='#8b9290';
+const ESC_POR=5;let escPag=0;   // especies por página y página actual
 
 /* Qué modelo le toca a cada especie (null = todavía no hay modelo) */
 function escTipo(s){
@@ -63,38 +65,42 @@ function escFondo(W){
 }
 
 /* Cada modelo tiene su franja: aves arriba, árboles atrás, mamíferos en medio, flores y hongos delante */
-const ESC_F={ave:{y:110,sep:120},arbol:{y:340,sep:140},mamifero:{y:400,sep:140},otro:{y:400,sep:100},flor:{y:482,sep:96},hongo:{y:482,sep:96}};
+const ESC_F={ave:{y:110},arbol:{y:340},mamifero:{y:400},flor:{y:482}};
 const ESC_ORDEN=['ave','arbol','mamifero','otro','flor','hongo'];
 function escDibuja(){
  const box=$('escbox'),L=data.filter(escEnBosque);
+ const np=Math.max(1,Math.ceil(L.length/ESC_POR));escPag=Math.min(Math.max(0,escPag),np-1);
+ $('escnav').hidden=np<2;$('escpn').textContent=(escPag+1)+' / '+np;$('escant').disabled=!escPag;$('escsig').disabled=escPag>=np-1;
  const sinH=data.filter(s=>!String((s.rasgos||{}).habitat||'').trim()).length,otros=data.length-L.length-sinH;
  $('escinfo').textContent=L.length+(L.length===1?' especie':' especies')+' en el bosque'
   +(sinH?' · '+sinH+' sin hábitat marcado':'')+(otros?' · '+otros+' de otros hábitats':'');
  if(!L.length){box.innerHTML='<p class="empty">Tu bosque está vacío. Abre una ficha, toca «Editar» y en «Hábitat» marca algún bosque o Selva.</p>';return}
- const filas={},n={};
- const items=L.map(s=>{
-  const t=escTipo(s)||'otro',fila=t==='hongo'?'flor':t;   // flores y hongos comparten franja
+ const n={};
+ const items=L.slice(escPag*ESC_POR,(escPag+1)*ESC_POR).map(s=>{
+  const t=escTipo(s)||'otro',fila=t==='hongo'?'flor':t==='otro'?'mamifero':t;   // flores y hongos comparten franja; mamíferos y los demás, otra
   const i=n[fila]=(n[fila]||0);n[fila]++;
   return{s,t,fila,i};
  });
- items.forEach(o=>filas[o.fila]=ESC_F[o.fila].sep*n[o.fila]);
- const W=Math.max(420,...Object.values(filas).map(v=>v+40));
+ const W=420;
  items.sort((a,b)=>ESC_ORDEN.indexOf(a.t)-ESC_ORDEN.indexOf(b.t));   // primero se pinta lo de atrás
  let h=escFondo(W),et='';   // los nombres van en una capa aparte, encima de todos los dibujos
  items.forEach(({s,t,fila,i})=>{
-  const M=ESC_M[t],F=ESC_F[fila],paso=(W-20)/n[fila],x=10+paso*(i+.5),y=F.y+(i%2?14:0);
+  const M=ESC_M[t],F=ESC_F[fila],paso=(W-20)/n[fila],x=fila==='mamifero'&&n[fila]===1&&n.arbol?300:10+paso*(i+.5),   // para no tapar el árbol
+   y=F.y+(i%2?(n[fila]>3?34:14):0);
+  const k=Math.min(1,(paso+14)/M.w);   // si en una franja hay muchos, se achican un poco
   const nombre=nom(s),corto=nombre.length>15?nombre.slice(0,14)+'…':nombre;
   const col=(t!=='otro'&&escCol[s.foto])||ESC_GRIS;
   h+='<g class="escorg" role="button" tabindex="0" data-id="'+esc(s.id)+'" aria-label="Abrir '+esc(nombre)+'" transform="translate('+Math.round(x)+' '+y+')"><title>'+esc(nombre)+' · '+esc(sci(s))+'</title>'
    +'<rect x="'+(-M.w/2)+'" y="'+(-M.h)+'" width="'+M.w+'" height="'+(M.h+20)+'" fill="transparent"/>'
-   +'<g class="escfig">'+M.d(col)+'</g></g>';
+   +'<g transform="scale('+k.toFixed(2)+')"><g class="escfig">'+M.d(col)+'</g></g></g>';
   et+='<text class="escnom escorg" data-id="'+esc(s.id)+'" x="'+Math.round(x)+'" y="'+(y+17)+'" text-anchor="middle">'+esc(corto)+'</text>';
  });
- box.innerHTML='<svg viewBox="0 0 '+W+' 520" style="min-width:'+Math.round(W*.75)+'px" aria-label="Bosque con tus especies">'+h+et+'</svg>';
+ box.innerHTML='<svg viewBox="0 0 '+W+' 520" aria-label="Bosque con tus especies">'+h+et+'</svg>';
 }
 
+function escPasar(d){escPag+=d;escDibuja()}
 async function escAbrir(){
- escDibuja();$('dlgesc').showModal();
+ escPag=0;escDibuja();$('dlgesc').showModal();
  for(const s of data.filter(escEnBosque)){
   if(!s.foto||!escTipo(s))continue;
   try{
@@ -108,6 +114,11 @@ document.addEventListener('DOMContentLoaded',()=>{
  const d=$('dlgesc');
  $('escb').onclick=escAbrir;
  $('escx').onclick=()=>d.close();
+ $('escant').onclick=()=>escPasar(-1);$('escsig').onclick=()=>escPasar(1);
+ /* deslizar con el dedo: hacia la izquierda pasa a la siguiente */
+ let x0=null,y0=0;
+ $('escbox').ontouchstart=e=>{x0=e.touches.length===1?e.touches[0].clientX:null;if(x0!==null)y0=e.touches[0].clientY};
+ $('escbox').ontouchend=e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)escPasar(dx<0?1:-1)};
  const abrir=e=>{
   const g=e.target.closest('.escorg');if(!g)return;
   const s=data.find(x=>String(x.id)===g.dataset.id);if(!s)return;
