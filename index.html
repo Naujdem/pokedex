@@ -502,6 +502,28 @@ body.selmode main{padding-bottom:90px}
 .escpuerta:focus-visible{outline:3px solid var(--acc)}
 .escorg:focus-visible{outline:3px solid var(--acc)}
 .escnom{font:700 13px "Bricolage Grotesque",system-ui,sans-serif;fill:#fff;stroke:#14241c;stroke-width:3px;paint-order:stroke}
+/* ---------- v8.6 · Editor de nodos y «Mis modelos» ---------- */
+.escbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.escbar button{padding:7px 12px;font-size:.85rem}
+#escedit.on,#modfoto-c.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:700}
+#dlgmod,#dlgmis{padding:14px;max-width:620px}
+#dlgmod .sthd,#dlgmis .sthd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#dlgmod h2,#dlgmis h2{margin:0;font-size:1.1rem}
+#modsvg{display:block;width:100%;max-width:min(100%,58vh);margin:0 auto;aspect-ratio:1;border-radius:10px;touch-action:none;user-select:none;cursor:crosshair;
+ background:#dfe8e2 linear-gradient(#0001 1px,transparent 1px) 0 0/24px 24px;background-image:linear-gradient(#0001 1px,transparent 1px),linear-gradient(90deg,#0001 1px,transparent 1px)}
+#dlgmod .escbar{margin-top:6px;gap:6px;align-items:center}
+#dlgmod .escbar[hidden],#dlgmod .escbar [hidden]{display:none}
+#dlgmod .escbar button{padding:6px 10px;min-height:38px}
+#dlgmod .escbar label{display:flex;align-items:center;gap:6px;font-size:.85rem;margin:0}
+#dlgmod input[type=color]{width:40px;height:34px;padding:2px;flex:0 0 auto}
+#dlgmod input[type=checkbox]{width:auto}
+#modnom{flex:1 1 180px;min-width:0}
+#misbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+#misbody .empty{grid-column:1/-1}
+.miscard{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px}
+.miscard svg{width:100%;aspect-ratio:1;background:#dfe8e2;border-radius:8px}
+.miscard div{display:flex;gap:4px;flex-wrap:wrap}
+.miscard button{padding:5px 8px;font-size:.8rem}
 </style>
 </head>
 <body>
@@ -528,7 +550,7 @@ body.selmode main{padding-bottom:90px}
     <button id="imj">⬆ Importar fichas (JSON)</button><input type="file" id="imf" accept="application/json,.json" hidden>
     <hr>
     <button id="out" class="mout">Salir</button>
-    <div class="mfoot">Biotaxo dex · v8.5</div>
+    <div class="mfoot">Biotaxo dex · v8.6</div>
    </div>
   </div>
  </div>
@@ -642,10 +664,31 @@ body.selmode main{padding-bottom:90px}
  <select id="escsel" aria-label="Escenario"></select>
  <div id="escchips" role="group" aria-label="Filtrar por reino"><button type="button" data-r="">Todos</button><button type="button" data-r="Plantae">🌿 Plantas</button><button type="button" data-r="Animalia">🐾 Animales</button><button type="button" data-r="Fungi">🍄 Hongos</button></div>
  <button type="button" id="escvolver" hidden>← Volver al bosque</button>
+ <div class="escbar"><button type="button" id="escedit" aria-pressed="false">✏️ Editar dibujos</button><button type="button" id="escmis">📁 Mis modelos</button></div>
  <p class="hint" id="escinfo"></p>
  <div id="escbox"></div>
  <div id="escnav" hidden><button type="button" id="escant" aria-label="Página anterior">◀</button><span id="escpn" role="status"></span><button type="button" id="escsig" aria-label="Página siguiente">▶</button></div>
- <p class="hint">Toca un dibujo para abrir su ficha. Gris: sin foto o sin modelo todavía.</p>
+ <p class="hint" id="escpie">Toca un dibujo para abrir su ficha. Gris: sin foto o sin modelo todavía.</p>
+</dialog>
+<dialog id="dlgmod">
+ <div class="sthd"><h2 id="modh">✏️ Dibujo</h2><button type="button" id="modx">✕ Cerrar</button></div>
+ <p class="hint" id="modayuda"></p>
+ <svg id="modsvg" xmlns="http://www.w3.org/2000/svg" aria-label="Lienzo del dibujo"></svg>
+ <div class="escbar"><button type="button" data-ed="undo" id="modundo">↩ Deshacer</button><button type="button" data-ed="nfig">＋ Figura</button><button type="button" data-ed="nlin">＋ Línea</button><button type="button" data-ed="oval">＋ Óvalo</button><button type="button" data-ed="zmenos" aria-label="Alejar" title="Alejar">➖</button><button type="button" data-ed="zmas" aria-label="Acercar" title="Acercar">➕</button><label><input type="checkbox" id="modver"> Calcar la foto</label></div>
+ <div class="escbar" id="modlisto" hidden><button type="button" data-ed="listo">✓ Terminar</button><button type="button" data-ed="cancelar">Cancelar</button></div>
+ <div class="escbar" id="modpt" hidden><b>Punto:</b><button type="button" data-ed="pmas">＋ Otro</button><button type="button" data-ed="pmenos">✕ Quitar</button><button type="button" data-ed="esq">◇ Esquina / suave</button></div>
+ <div id="modfig" hidden>
+  <div class="escbar"><b>Color:</b><button type="button" id="modfoto-c">📷 De la foto</button><input type="color" id="modcolor" aria-label="Color fijo"><span id="modbrd" class="escbar"><span>Borde:</span><input type="color" id="modbk" aria-label="Color del borde"><button type="button" id="modsinb">Sin borde</button></span><button type="button" data-ed="gmenos" aria-label="Borde más delgado" title="Borde más delgado">−</button><button type="button" data-ed="gmas" aria-label="Borde más grueso" title="Borde más grueso">＋</button></div>
+  <div class="escbar"><b>Figura:</b><button type="button" data-ed="crece" aria-label="Agrandar" title="Agrandar">⤢</button><button type="button" data-ed="encoge" aria-label="Encoger" title="Encoger">⤡</button><button type="button" data-ed="gira" aria-label="Girar" title="Girar">↻</button><button type="button" data-ed="espejo" aria-label="Reflejar" title="Reflejar">⇋</button><button type="button" data-ed="sube" aria-label="Traer adelante" title="Traer adelante">⬆</button><button type="button" data-ed="baja" aria-label="Enviar atrás" title="Enviar atrás">⬇</button><button type="button" data-ed="dup" aria-label="Duplicar" title="Duplicar">⧉</button><button type="button" data-ed="borra" aria-label="Borrar figura" title="Borrar figura">🗑</button></div>
+ </div>
+ <div class="escbar"><input id="modnom" maxlength="40" aria-label="Nombre del modelo" placeholder="Nombre del modelo"><button type="button" class="primary" id="modok">Guardar</button><button type="button" id="modcopia">Guardar como copia</button></div>
+ <p class="hint" id="modusos"></p>
+ <div class="escbar"><button type="button" id="modmis">📁 Usar uno de «Mis modelos»</button><button type="button" id="modorig">↺ Volver al original</button></div>
+</dialog>
+<dialog id="dlgmis">
+ <div class="sthd"><h2 id="mish">📁 Mis modelos</h2><button type="button" id="misx">✕ Cerrar</button></div>
+ <p class="hint" id="misaviso" role="status"></p>
+ <div id="misbody"></div>
 </dialog>
 <dialog id="dlgflor">
  <div class="sthd"><h2>🌸 Diagrama de la flor</h2><button type="button" id="flx">✕ Cerrar</button></div>
@@ -697,6 +740,7 @@ body.selmode main{padding-bottom:90px}
 <script src="quizflor.js"></script>
 <script src="faltan.js"></script>
 <script src="escenario.js"></script>
+<script src="modelos.js"></script>
 <script>
 /* El cliente de Supabase (SB) ahora se crea en supabase.js */
 const LV=['dominio','reino','filo','clase','orden','familia','genero','especie'];
@@ -1224,7 +1268,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMe
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- Favorito, compartir, buscador ---------- */
-const withFav=r=>{const p=data.find(x=>x.id===editId);if(p&&p.rasgos&&p.rasgos._fav)r._fav='1';if(p&&p.rasgos&&p.rasgos._dest)r._dest='1';if(p&&p.rasgos&&p.rasgos._src)r._src=p.rasgos._src;return r};
+const withFav=r=>{const p=data.find(x=>x.id===editId);if(p&&p.rasgos&&p.rasgos._fav)r._fav='1';if(p&&p.rasgos&&p.rasgos._dest)r._dest='1';if(p&&p.rasgos&&p.rasgos._src)r._src=p.rasgos._src;if(p&&p.rasgos&&p.rasgos._mod)r._mod=p.rasgos._mod;return r};
 async function toggleFav(sp){
  const r=Object.assign({},sp.rasgos);if(r._fav)delete r._fav;else r._fav='1';
  sp.rasgos=r;await persist(sp);
